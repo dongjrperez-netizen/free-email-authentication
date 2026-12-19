@@ -28,7 +28,10 @@
     "autoload": {
         "psr-4": {
             "Dong\\FreeEmailAuth\\": "src/"
-        }
+        },
+        "classmap": [
+            "bin/free-email-auth-check.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

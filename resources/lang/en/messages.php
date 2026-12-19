@@ -30,4 +30,19 @@ return [
     'mail_ip' => 'IP address',
     'mail_device' => 'Device',
     'mail_not_you' => 'If this wasn\'t you, do not share this code. Your password may be known to someone else, so change it as soon as you can.',
+
+    'throttle' => 'Too many login attempts. Please try again in :minutes minutes.',
+
+    'alert_subject' => '[:app] Login blocked after too many failed attempts',
+    'alert_heading' => 'Login blocked',
+    'alert_intro' => 'Someone failed to sign in to :app too many times, so further tries are blocked for :minutes minutes.',
+    'alert_intro_ip' => 'One IP address failed to sign in to :app too many times, possibly trying many different accounts. It is blocked for :minutes minutes.',
+    'alert_email' => 'Attempted email',
+    'alert_ip' => 'IP address',
+    'alert_time' => 'Date and time',
+    'alert_device' => 'Browser / device',
+    'alert_user_agent' => 'Full user agent',
+    'alert_attempts' => 'Failed attempts',
+    'alert_limiter' => 'Blocked by',
+    'alert_footer' => 'You get at most one alert per block period. The attempted password is never recorded or sent. If you do not recognise this activity, consider blocking the IP address in your firewall or Cloudflare.',
 ];
