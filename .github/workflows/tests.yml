@@ -34,7 +34,13 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        env:
+          # Laravel 10 and 11 no longer get security fixes, so every release
+          # has a security advisory and Composer 2.9+ refuses to install them.
+          # This CI tests those versions on purpose, so allow them here only.
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
         run: |
+          composer config policy.advisories.block false || composer config audit.block-insecure false || true
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress -W
 
