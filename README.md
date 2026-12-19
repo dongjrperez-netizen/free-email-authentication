@@ -1,6 +1,6 @@
 # free-email-authentication
 
-Login protection for an existing Laravel 10 or 11 app, using any SMTP provider (built and documented for Brevo).
+Login protection for an existing Laravel 10, 11 or 12 app, using any SMTP provider (built and documented for Brevo).
 
 > **Work in progress.** The full, step-by-step install guide (written so an AI coding assistant can follow it) arrives in a later release. This page only covers what is built so far.
 
