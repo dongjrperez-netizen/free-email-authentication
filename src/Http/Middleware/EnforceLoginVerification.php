@@ -57,7 +57,7 @@ class EnforceLoginVerification
             $guard->forgetUser();
         }
 
-        if ($request->expectsJson() || $response instanceof RedirectResponse) {
+        if ($request->expectsJson() || $request->header('X-Inertia') || $response instanceof RedirectResponse) {
             return $this->toCodePage($request);
         }
 
@@ -68,11 +68,7 @@ class EnforceLoginVerification
 
     protected function toCodePage(Request $request): Response
     {
-        if ($request->expectsJson()) {
-            return response()->json(LoginChallengeResponse::json(), 403);
-        }
-
-        return redirect()->route('free-email-auth.show');
+        return LoginChallengeResponse::to($request);
     }
 
     protected function routeNeedsLogin(Request $request): bool

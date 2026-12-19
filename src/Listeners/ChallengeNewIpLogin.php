@@ -72,11 +72,7 @@ class ChallengeNewIpLogin
         if ($guard->viaRemember()) {
             $guard->forgetUser();
 
-            throw new HttpResponseException(
-                $request->expectsJson()
-                    ? response()->json(LoginChallengeResponse::json(), 403)
-                    : redirect()->route('free-email-auth.show')
-            );
+            throw new HttpResponseException(LoginChallengeResponse::to($request));
         }
 
         // A normal login: let the login controller finish; the middleware

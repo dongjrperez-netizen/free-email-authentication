@@ -282,4 +282,22 @@ class NewIpVerificationTest extends TestCase
         Mail::assertQueued(LoginCodeMail::class, fn (LoginCodeMail $mail) => $mail->hasTo('user@example.com'));
         Mail::assertNotSent(LoginCodeMail::class);
     }
+
+    public function test_json_and_inertia_logins_get_the_right_kind_of_redirect(): void
+    {
+        $this->makeUser();
+
+        $this->fromIp('203.0.113.10')
+            ->postJson('/login', ['email' => 'user@example.com', 'password' => 'secret-password'])
+            ->assertStatus(403)
+            ->assertJson(['verification_required' => true, 'verify_url' => route('free-email-auth.show')]);
+        $this->assertGuest();
+
+        $this->fromIp('203.0.113.10')
+            ->withHeaders(['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest'])
+            ->post('/login', ['email' => 'user@example.com', 'password' => 'secret-password'])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('free-email-auth.show'));
+        $this->assertGuest();
+    }
 }
