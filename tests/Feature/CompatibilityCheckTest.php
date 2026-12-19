@@ -65,6 +65,15 @@ class CompatibilityCheckTest extends TestCase
         $this->assertStringContainsString('Laravel 9.52.0 is not supported', implode(' ', $r['blockers']));
     }
 
+    public function test_php_version_is_checked_against_the_laravel_version(): void
+    {
+        $this->project('v12.10.0', ['app/Http/Requests/Auth/LoginRequest.php' => '<?php class LoginRequest {}']);
+
+        $r = CompatibilityCheck::run($this->dir);
+
+        $this->assertSame(PHP_VERSION_ID >= 80200, $r['compatible']);
+    }
+
     public function test_an_app_without_laravel_auth_login_is_not_compatible(): void
     {
         $this->project('v11.40.0', ['app/Http/Controllers/ApiController.php' => '<?php return JWT::encode($x);']);
@@ -77,7 +86,7 @@ class CompatibilityCheckTest extends TestCase
 
     public function test_breeze_app_is_compatible(): void
     {
-        $this->project('v12.10.0', ['app/Http/Requests/Auth/LoginRequest.php' => '<?php class LoginRequest {}']);
+        $this->project('v10.48.0', ['app/Http/Requests/Auth/LoginRequest.php' => '<?php class LoginRequest {}']);
 
         $r = CompatibilityCheck::run($this->dir);
 

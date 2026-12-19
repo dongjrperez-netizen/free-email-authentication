@@ -51,7 +51,7 @@ namespace Dong\FreeEmailAuth\Support {
                     if (! in_array($major, self::SUPPORTED_LARAVEL, true)) {
                         $blockers[] = "Laravel {$laravel} is not supported. Supported versions: ".implode(', ', self::SUPPORTED_LARAVEL).'.';
                     }
-                    $minPhp = $major >= 12 ? '8.2.0' : '8.1.0';
+                    $minPhp = $major >= 11 ? '8.2.0' : '8.1.0';
                     if (version_compare(PHP_VERSION, $minPhp, '<')) {
                         $blockers[] = 'PHP '.PHP_VERSION." is too old. This Laravel version needs PHP {$minPhp} or newer.";
                     }
