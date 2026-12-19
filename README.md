@@ -8,6 +8,8 @@ Login protection for an existing Laravel 10, 11 or 12 website. It sends emails t
 
 It does **not** replace your login code. It hooks into Laravel's own auth events (`Attempting`, `Failed`, `Login`, `Lockout`), so it works with Breeze, Jetstream/Fortify, laravel/ui, Filament, Livewire, Inertia and custom controllers that use `Auth::attempt()` or `Auth::login()`.
 
+**See [COMPATIBILITY.md](COMPATIBILITY.md) for the full list of supported and unsupported projects.** API token logins (Sanctum `createToken`, JWT, Passport) are not supported in v1.
+
 ---
 
 ## For AI coding assistants: read this first
@@ -36,7 +38,7 @@ You were probably given only this repository link and asked to install it into t
 | Mail | An SMTP account. This guide uses Brevo (free plan works). |
 | Queue | Optional. If `QUEUE_CONNECTION` is not `sync`, emails are queued. |
 
-**Not covered:** logins that only return an API token (mobile apps with Sanctum tokens, Passport, JWT) and logins through an outside login service. The compatibility check tells you if that is all the site has.
+**Not covered:** logins that only return an API token (mobile apps with Sanctum tokens, Passport, JWT) and logins through an outside login service. The compatibility check tells you if that is all the site has. Full list: [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ---
 
