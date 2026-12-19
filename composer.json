@@ -1,0 +1,53 @@
+{
+    "name": "dongjrperez/free-email-authentication",
+    "description": "Login protection for existing Laravel apps: email verification codes for new IP addresses, a login limiter, and owner alerts. Works with any SMTP provider such as Brevo.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "login", "security", "two-factor", "ip", "rate-limit", "brevo"],
+    "authors": [
+        {
+            "name": "Dong",
+            "homepage": "https://github.com/dongjrperez-netizen"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "illuminate/auth": "^10.0|^11.0|^12.0",
+        "illuminate/contracts": "^10.0|^11.0|^12.0",
+        "illuminate/database": "^10.0|^11.0|^12.0",
+        "illuminate/http": "^10.0|^11.0|^12.0",
+        "illuminate/mail": "^10.0|^11.0|^12.0",
+        "illuminate/routing": "^10.0|^11.0|^12.0",
+        "illuminate/support": "^10.0|^11.0|^12.0",
+        "illuminate/view": "^10.0|^11.0|^12.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^8.0|^9.0|^10.0",
+        "phpunit/phpunit": "^10.0|^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dong\\FreeEmailAuth\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Dong\\FreeEmailAuth\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Dong\\FreeEmailAuth\\FreeEmailAuthServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
