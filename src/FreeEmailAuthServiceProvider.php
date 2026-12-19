@@ -2,10 +2,16 @@
 
 namespace Dong\FreeEmailAuth;
 
+use Dong\FreeEmailAuth\Console\DoctorCommand;
 use Dong\FreeEmailAuth\Console\PruneCommand;
+use Dong\FreeEmailAuth\Limiter\LimiterDetector;
+use Dong\FreeEmailAuth\Limiter\LoginLimiter;
+use Dong\FreeEmailAuth\Listeners\AlertOwnerOnLockout;
+use Dong\FreeEmailAuth\Listeners\LimitLoginAttempts;
 use Dong\FreeEmailAuth\Http\Middleware\EnforceLoginVerification;
 use Dong\FreeEmailAuth\Listeners\ChallengeNewIpLogin;
 use Dong\FreeEmailAuth\Listeners\TrustRegistrationIp;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -22,6 +28,8 @@ class FreeEmailAuthServiceProvider extends ServiceProvider
 
         $this->app->singleton(TrustedIps::class);
         $this->app->singleton(LoginChallenge::class);
+        $this->app->singleton(LimiterDetector::class);
+        $this->app->singleton(LoginLimiter::class);
     }
 
     /**
@@ -47,6 +55,17 @@ class FreeEmailAuthServiceProvider extends ServiceProvider
         if ($kernel && method_exists($kernel, 'getMiddlewarePriority') && method_exists($kernel, 'setMiddlewarePriority')) {
             $kernel->setMiddlewarePriority($this->withPriority($kernel->getMiddlewarePriority()));
         }
+    }
+
+    protected function hasSessionGuard(): bool
+    {
+        foreach ((array) config('free-email-auth.guards', ['web']) as $guard) {
+            if (config("auth.guards.{$guard}.driver") === 'session') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function withPriority(array $priority): array
@@ -75,17 +94,24 @@ class FreeEmailAuthServiceProvider extends ServiceProvider
     public function boot(Router $router): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
-        $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'free-email-auth');
         $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'free-email-auth');
 
-        $this->registerMiddleware($router);
+        // Hard stop: with no session guard to protect, register nothing that
+        // touches requests, so an unsupported app is never half-protected.
+        // "php artisan free-email-auth:doctor" explains why.
+        if ($this->hasSessionGuard()) {
+            $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+            $this->registerMiddleware($router);
 
-        Event::listen(Login::class, ChallengeNewIpLogin::class);
-        Event::listen(Registered::class, TrustRegistrationIp::class);
+            Event::listen(Login::class, ChallengeNewIpLogin::class);
+            Event::listen(Registered::class, TrustRegistrationIp::class);
+            Event::subscribe(LimitLoginAttempts::class);
+            Event::listen(Lockout::class, AlertOwnerOnLockout::class);
+        }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PruneCommand::class]);
+            $this->commands([PruneCommand::class, DoctorCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/free-email-auth.php' => config_path('free-email-auth.php'),

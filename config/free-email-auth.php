@@ -124,6 +124,59 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Login limiter
+    |--------------------------------------------------------------------------
+    |
+    | "mode" decides who blocks repeated failed logins:
+    |   auto     - use the app's own limiter if one is found (Breeze,
+    |              Fortify / Jetstream, laravel/ui, Filament, or a "throttle"
+    |              middleware on the login route), otherwise use this
+    |              package's limiter. Run "php artisan free-email-auth:doctor"
+    |              to see what was found.
+    |   existing - the app already has a limiter (for example a custom one the
+    |              auto check cannot see). This package only adds the wider
+    |              per-IP limit and the owner alert.
+    |   package  - always use this package's per email + IP limiter.
+    |   off      - no limiting and no alerts from this package.
+    |
+    | The per-IP limit ("ip_max_attempts") stops one IP address from trying
+    | many different emails. It runs in every mode except "off".
+    |
+    */
+
+    'limiter' => [
+        'mode' => env('FREE_EMAIL_AUTH_LIMITER', 'auto'),
+        'max_attempts' => (int) env('FREE_EMAIL_AUTH_MAX_ATTEMPTS', 5),
+        'decay_minutes' => (int) env('FREE_EMAIL_AUTH_LOCKOUT_MINUTES', 15),
+        'ip_max_attempts' => (int) env('FREE_EMAIL_AUTH_IP_MAX_ATTEMPTS', 20),
+        'ip_decay_minutes' => (int) env('FREE_EMAIL_AUTH_IP_LOCKOUT_MINUTES', 15),
+
+        // The login form field that holds the email or username, and the
+        // field the "too many attempts" error is shown on.
+        'username_field' => env('FREE_EMAIL_AUTH_USERNAME_FIELD', 'email'),
+        'error_field' => env('FREE_EMAIL_AUTH_ERROR_FIELD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Owner alert
+    |--------------------------------------------------------------------------
+    |
+    | When a login is blocked, one email goes to SECURITY_ALERT_EMAIL. Only one
+    | alert is sent per block period for the same email or IP address, and at
+    | most "max_per_hour" alerts are sent in total, so an attacker cannot
+    | flood the inbox or use up your email sending limit. The attempted
+    | password is never read or sent.
+    |
+    */
+
+    'alert' => [
+        'email' => env('SECURITY_ALERT_EMAIL'),
+        'max_per_hour' => (int) env('FREE_EMAIL_AUTH_ALERTS_PER_HOUR', 10),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Mail
     |--------------------------------------------------------------------------
     |
