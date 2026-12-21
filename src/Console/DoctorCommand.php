@@ -48,22 +48,30 @@ class DoctorCommand extends Command
         $this->section('Login limiter');
         $resolved = $detector->resolve();
         $this->info('  Mode: '.$resolved['mode'].' (setting: '.config('free-email-auth.limiter.mode').')');
-        if ($resolved['mode'] === 'existing') {
-            $this->info('  Using the app\'s own limiter: '.$resolved['existing'].'. This package adds the per-IP limit and owner alerts only.');
-        } elseif ($resolved['mode'] === 'package') {
+        if ($resolved['mode'] !== 'off') {
             $this->info(sprintf(
-                '  Using this package\'s limiter: %d failed tries per email + IP, then a %d minute block.',
+                '  Rule: %d failed tries per email + IP sends the owner alert and shows the warning popup; attempt %d is blocked for %d minutes.',
                 config('free-email-auth.limiter.max_attempts'),
+                (int) config('free-email-auth.limiter.max_attempts') + 1,
                 config('free-email-auth.limiter.decay_minutes')
             ));
-        }
-        if ($resolved['mode'] !== 'off') {
             $this->info(sprintf(
                 '  Per-IP limit: %d failed tries per IP, then a %d minute block.',
                 config('free-email-auth.limiter.ip_max_attempts'),
                 config('free-email-auth.limiter.ip_decay_minutes')
             ));
         }
+        if ($resolved['mode'] === 'existing') {
+            $this->info('  The app\'s own limiter was found and is kept: '.$resolved['existing'].'. Its Lockout event also triggers the owner alert.');
+        }
+
+        $store = config('cache.limiter') ?: config('cache.default');
+        $driver = config("cache.stores.{$store}.driver");
+        $this->check(
+            ! in_array($driver, ['array', 'null', null], true),
+            "Cache store for the limiter: {$store} ({$driver})",
+            "The limiter's cache store \"{$store}\" uses the \"".var_export($driver, true).'" driver, which forgets every count after each request, so logins are never blocked. Set CACHE_STORE (Laravel 11+) or CACHE_DRIVER (Laravel 10) to file, database or redis.'
+        );
 
         $hits = $this->scanForLimiters();
         if ($hits !== []) {
@@ -72,8 +80,7 @@ class DoctorCommand extends Command
                 $this->line('    - '.$hit);
             }
             if ($resolved['mode'] === 'package') {
-                $this->warn('  ! Check the lines above. If they already limit failed logins, set FREE_EMAIL_AUTH_LIMITER=existing so there is only one limiter.');
-                $this->problems++;
+                $this->line('  Note: check the lines above. If they already limit failed logins, set FREE_EMAIL_AUTH_LIMITER=existing so the alert names that limiter.');
             }
         }
 
@@ -103,7 +110,7 @@ class DoctorCommand extends Command
         if ($queue === 'sync') {
             $this->info('  QUEUE_CONNECTION=sync: emails are sent during the request (works, but slower).');
         } else {
-            $this->info("  QUEUE_CONNECTION={$queue}: emails are queued. Make sure a worker runs: php artisan queue:work");
+            $this->warn("  Note: QUEUE_CONNECTION={$queue}: emails (codes and owner alerts) wait in the queue until a worker runs. Keep \"php artisan queue:work\" running (Supervisor, Forge, a cron job), or set FREE_EMAIL_AUTH_QUEUE_MAIL=false to send them straight away.");
         }
 
         $this->section('Trusted proxies (real visitor IP)');

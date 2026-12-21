@@ -127,20 +127,25 @@ return [
     | Login limiter
     |--------------------------------------------------------------------------
     |
-    | "mode" decides who blocks repeated failed logins:
-    |   auto     - use the app's own limiter if one is found (Breeze,
-    |              Fortify / Jetstream, laravel/ui, Filament, or a "throttle"
-    |              middleware on the login route), otherwise use this
-    |              package's limiter. Run "php artisan free-email-auth:doctor"
-    |              to see what was found.
-    |   existing - the app already has a limiter (for example a custom one the
-    |              auto check cannot see). This package only adds the wider
-    |              per-IP limit and the owner alert.
-    |   package  - always use this package's per email + IP limiter.
-    |   off      - no limiting and no alerts from this package.
+    | The rule: after "max_attempts" (5) failed logins for the same email and
+    | IP address, the owner alert is sent, the warning popup is shown, and the
+    | next attempt (the 6th) is refused for "decay_minutes" (15). The block
+    | lasts the full period from the 5th failure. This rule runs in every
+    | mode except "off", so it works the same with or without the app's own
+    | limiter.
+    |
+    | "mode" only says whether the app has a limiter of its own:
+    |   auto     - look for one (Breeze, Fortify / Jetstream, laravel/ui,
+    |              Filament, or a "throttle" middleware on the login route).
+    |              Run "php artisan free-email-auth:doctor" to see what was
+    |              found. The app's limiter is kept as it is and its Lockout
+    |              event also triggers the owner alert.
+    |   existing - the app already has a limiter the auto check cannot see.
+    |   package  - the app has no limiter of its own.
+    |   off      - no limiting, no popup and no alerts from this package.
     |
     | The per-IP limit ("ip_max_attempts") stops one IP address from trying
-    | many different emails. It runs in every mode except "off".
+    | many different emails.
     |
     */
 
@@ -155,6 +160,28 @@ return [
         // field the "too many attempts" error is shown on.
         'username_field' => env('FREE_EMAIL_AUTH_USERNAME_FIELD', 'email'),
         'error_field' => env('FREE_EMAIL_AUTH_ERROR_FIELD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Warning popup
+    |--------------------------------------------------------------------------
+    |
+    | After the failed attempt that starts the block (the 5th), a popup on the
+    | login page says the next attempt will be blocked and asks the user to
+    | contact the developer. "contact" (an email address, phone number or
+    | link text) is added to the message when set.
+    |
+    | The popup is added to the page automatically ("inject"). Set it to false
+    | and put @include('free-email-auth::attempt-warning') in your login view
+    | before </body> if you would rather place it yourself.
+    |
+    */
+
+    'warning' => [
+        'enabled' => env('FREE_EMAIL_AUTH_WARNING_POPUP', true),
+        'contact' => env('FREE_EMAIL_AUTH_DEVELOPER_CONTACT'),
+        'inject' => env('FREE_EMAIL_AUTH_WARNING_INJECT', true),
     ],
 
     /*

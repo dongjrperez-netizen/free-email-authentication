@@ -17,6 +17,15 @@ use Illuminate\Validation\ValidationException;
  */
 class LimitLoginAttempts
 {
+    /** Request attribute with the username of the current login attempt. */
+    public const USERNAME = 'free-email-auth.username';
+
+    /** Session flash key holding the popup text. */
+    public const SESSION_KEY = 'free-email-auth.attempt_warning';
+
+    /** Browser event (window) that opens the popup. */
+    public const BROWSER_EVENT = 'free-email-auth-warning';
+
     public function __construct(protected LoginLimiter $limiter)
     {
     }
@@ -37,6 +46,7 @@ class LimitLoginAttempts
         }
 
         $username = $this->limiter->username($request, (array) $event->credentials);
+        $request->attributes->set(self::USERNAME, $username);
 
         [$seconds] = $this->limiter->blockedFor($username, $request->ip());
 
@@ -58,10 +68,51 @@ class LimitLoginAttempts
         }
 
         $username = $this->limiter->username($request, (array) $event->credentials);
+        $request->attributes->set(self::USERNAME, $username);
 
-        if ($this->limiter->hit($username, $request->ip())) {
-            // The block starts now: tell the owner right away.
-            event(new Lockout($request));
+        $started = $this->limiter->hit($username, $request->ip());
+
+        if ($started === null) {
+            return;
+        }
+
+        // The block starts with this failure: tell the owner right away.
+        event(new Lockout($request));
+
+        if ($started === 'email') {
+            $this->warn($request);
+        }
+    }
+
+    /**
+     * Show the "next attempt will be blocked" popup. Normal pages and Inertia
+     * read it from the session after the redirect; Livewire gets a browser
+     * event because its login form does not reload the page.
+     */
+    protected function warn(Request $request): void
+    {
+        if (! config('free-email-auth.warning.enabled', true)) {
+            return;
+        }
+
+        $message = $this->limiter->warningMessage();
+
+        if ($request->headers->has('X-Livewire') && class_exists('Livewire\Livewire')) {
+            try {
+                $component = app('livewire')->current();
+
+                if ($component && method_exists($component, 'dispatch')) {
+                    $component->dispatch(self::BROWSER_EVENT, message: $message);
+
+                    return;
+                }
+            } catch (\Throwable) {
+                // Fall back to the session below.
+            }
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->flash(self::SESSION_KEY, $message);
         }
     }
 

@@ -9,6 +9,7 @@ use Dong\FreeEmailAuth\Limiter\LoginLimiter;
 use Dong\FreeEmailAuth\Listeners\AlertOwnerOnLockout;
 use Dong\FreeEmailAuth\Listeners\LimitLoginAttempts;
 use Dong\FreeEmailAuth\Http\Middleware\EnforceLoginVerification;
+use Dong\FreeEmailAuth\Http\Middleware\ShowAttemptWarning;
 use Dong\FreeEmailAuth\Listeners\ChallengeNewIpLogin;
 use Dong\FreeEmailAuth\Listeners\TrustRegistrationIp;
 use Illuminate\Auth\Events\Lockout;
@@ -43,8 +44,10 @@ class FreeEmailAuthServiceProvider extends ServiceProvider
         if ($kernel && method_exists($kernel, 'appendMiddlewareToGroup') && method_exists($kernel, 'getMiddlewareGroups')
             && isset($kernel->getMiddlewareGroups()['web'])) {
             $kernel->appendMiddlewareToGroup('web', EnforceLoginVerification::class);
+            $kernel->appendMiddlewareToGroup('web', ShowAttemptWarning::class);
         } else {
             $router->pushMiddlewareToGroup('web', EnforceLoginVerification::class);
+            $router->pushMiddlewareToGroup('web', ShowAttemptWarning::class);
         }
 
         // Route middleware such as "auth" is sorted ahead of group middleware,

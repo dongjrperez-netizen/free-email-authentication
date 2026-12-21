@@ -33,6 +33,11 @@ return [
 
     'throttle' => 'Too many login attempts. Please try again in :minutes minutes.',
 
+    'warning_title' => 'Warning',
+    'attempt_warning' => 'You have made :attempts failed login attempts. On attempt :next you will be blocked by the system for :minutes minutes. Please contact the developer.',
+    'attempt_warning_contact' => 'Contact: :contact',
+    'warning_ok' => 'OK',
+
     'alert_subject' => '[:app] Login blocked after too many failed attempts',
     'alert_heading' => 'Login blocked',
     'alert_intro' => 'Someone failed to sign in to :app too many times, so further tries are blocked for :minutes minutes.',
