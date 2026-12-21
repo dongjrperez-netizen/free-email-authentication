@@ -143,25 +143,130 @@ class LoginLimiterTest extends TestCase
         Mail::assertSent(SecurityAlertMail::class, 2);
     }
 
-    public function test_existing_limiter_is_kept_and_its_lockout_triggers_the_alert(): void
+    public function test_alert_is_sent_on_the_fifth_failure_not_before(): void
     {
+        for ($i = 0; $i < 4; $i++) {
+            $this->failLogin();
+        }
+        Mail::assertNotSent(SecurityAlertMail::class);
+
+        $this->failLogin()->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
+        Mail::assertSent(SecurityAlertMail::class, 1);
+    }
+
+    public function test_block_lasts_the_full_period_from_the_fifth_failure(): void
+    {
+        $user = $this->makeUser();
+        app(TrustedIps::class)->trust($user, 'web', '203.0.113.10');
+
+        // Four failures, then a long pause, then the fifth.
+        for ($i = 0; $i < 4; $i++) {
+            $this->failLogin();
+        }
+        $this->travel(14)->minutes();
+        $this->failLogin();
+
+        // Laravel's plain RateLimiter would let this through after 1 minute.
+        $this->travel(5)->minutes();
+        $this->login('203.0.113.10')->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Too many login attempts', session('errors')->first('email'));
+        $this->assertGuest();
+
+        $this->travel(11)->minutes();
+        $this->login('203.0.113.10')->assertRedirect('/dashboard');
+    }
+
+    public function test_warning_popup_is_shown_after_the_fifth_failure(): void
+    {
+        config(['free-email-auth.warning.contact' => 'dev@example.com']);
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->failLogin()->assertSessionMissing('free-email-auth.attempt_warning');
+            $this->get('/')->assertDontSee('fea-warning');
+        }
+
+        $this->failLogin()->assertSessionHas(
+            'free-email-auth.attempt_warning',
+            'You have made 5 failed login attempts. On attempt 6 you will be blocked by the system for 15 minutes. Please contact the developer. Contact: dev@example.com'
+        );
+
+        // The login page the browser is sent back to opens the popup.
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('id="fea-warning"', false)
+            ->assertSee('On attempt 6 you will be blocked by the system', false)
+            ->assertSee('<form>login page</form>', false);
+
+        // Only once.
+        $this->get('/login')->assertDontSee('On attempt 6 you will be blocked', false);
+    }
+
+    public function test_warning_popup_reaches_inertia_through_the_errors(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $response = $this->fromIp('203.0.113.10')
+                ->withHeader('X-Inertia', 'true')
+                ->post('/login', ['email' => 'user@example.com', 'password' => 'wrong-password']);
+        }
+
+        $response->assertSessionHasErrors(['email', 'free_email_auth_warning']);
+        $this->assertStringContainsString('On attempt 6', session('errors')->first('free_email_auth_warning'));
+    }
+
+    public function test_closed_popup_is_on_the_login_page_for_livewire_and_inertia(): void
+    {
+        $this->get('/login')->assertSee('id="fea-warning"', false)->assertSee('free-email-auth-warning', false);
+        $this->get('/')->assertDontSee('fea-warning');
+    }
+
+    public function test_warning_popup_can_be_turned_off(): void
+    {
+        config(['free-email-auth.warning.enabled' => false]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->failLogin();
+        }
+
+        $this->assertNull(session('free-email-auth.attempt_warning'));
+        $this->get('/login')->assertDontSee('fea-warning');
+        Mail::assertSent(SecurityAlertMail::class, 1);
+    }
+
+    public function test_existing_limiter_mode_still_blocks_and_alerts_at_five(): void
+    {
+        // For example a "throttle" middleware, which never fires Lockout.
         config(['free-email-auth.limiter.mode' => 'existing']);
         app(LimiterDetector::class)->flush();
 
-        // With an existing limiter this package does not block per email.
-        for ($i = 0; $i < 7; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $this->failLogin()->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
         }
         Mail::assertNotSent(SecurityAlertMail::class);
 
-        // The app's own limiter fires Laravel's Lockout event.
+        $this->failLogin()->assertSessionHas('free-email-auth.attempt_warning');
+        Mail::assertSent(SecurityAlertMail::class, 1);
+
+        $this->failLogin();
+        $this->assertStringContainsString('Too many login attempts', session('errors')->first('email'));
+    }
+
+    public function test_the_apps_own_lockout_event_also_triggers_one_alert(): void
+    {
+        config(['free-email-auth.limiter.mode' => 'existing']);
+        app(LimiterDetector::class)->flush();
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->failLogin();
+        }
+
+        // The app's own limiter (Breeze, Fortify, laravel/ui) fires Lockout.
         $this->fromIp('203.0.113.10')->get('/');
         request()->merge(['email' => 'user@example.com']);
         event(new Lockout(request()));
         event(new Lockout(request()));
 
         Mail::assertSent(SecurityAlertMail::class, 1);
-        Mail::assertSent(SecurityAlertMail::class, fn ($mail) => $mail->attempts === 7);
+        Mail::assertSent(SecurityAlertMail::class, fn ($mail) => $mail->attempts === 3);
     }
 
     public function test_auto_mode_uses_the_package_limiter_when_none_exists(): void

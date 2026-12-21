@@ -33,12 +33,12 @@ All supported combinations are tested in CI on every change.
 
 | Login setup | How you can tell | Limiter |
 |---|---|---|
-| **Laravel Breeze** (Blade, Livewire, Inertia Vue/React) | `app/Http/Requests/Auth/LoginRequest.php` or `app/Livewire/Forms/LoginForm.php` | Keeps Breeze's own limiter |
-| **Laravel Jetstream / Fortify** | `laravel/fortify` in `composer.json`, `config/fortify.php` | Keeps Fortify's limiter |
-| **laravel/ui** (old Auth scaffolding) | `app/Http/Controllers/Auth/LoginController.php` using `AuthenticatesUsers` | Keeps `ThrottlesLogins` |
-| **Filament** admin panel login | `filament/filament` in `composer.json` | Keeps Filament's limiter |
-| **Custom login controller** using `Auth::attempt(...)`, `auth()->attempt(...)` or `Auth::guard('web')->attempt(...)` | Your own controller | Adds the package limiter, unless your route already has `throttle` |
-| **Custom login** that checks the password itself and then calls `Auth::login($user)` or `Auth::loginUsingId(...)` on a session guard | Your own controller | New-IP code works. The limiter only counts failures that go through `Auth::attempt`, so add `throttle` middleware to the route or switch to `Auth::attempt` (see below). |
+| **Laravel Breeze** (Blade, Livewire, Inertia Vue/React) | `app/Http/Requests/Auth/LoginRequest.php` or `app/Livewire/Forms/LoginForm.php` | Keeps Breeze's own limiter, and adds the 5-try alert, popup and block |
+| **Laravel Jetstream / Fortify** | `laravel/fortify` in `composer.json`, `config/fortify.php` | Keeps Fortify's limiter, and adds the 5-try alert, popup and block |
+| **laravel/ui** (old Auth scaffolding) | `app/Http/Controllers/Auth/LoginController.php` using `AuthenticatesUsers` | Keeps `ThrottlesLogins`, and adds the 5-try alert, popup and block |
+| **Filament** admin panel login | `filament/filament` in `composer.json` | Keeps Filament's limiter, and adds the 5-try alert, popup and block |
+| **Custom login controller** using `Auth::attempt(...)`, `auth()->attempt(...)` or `Auth::guard('web')->attempt(...)` | Your own controller | Adds the 5-try alert, popup and block (a `throttle` middleware on the route is kept too) |
+| **Custom login** that checks the password itself and then calls `Auth::login($user)` or `Auth::loginUsingId(...)` on a session guard | Your own controller | New-IP code works. The limiter, popup and alert only see failures that go through `Auth::attempt`, so switch to `Auth::attempt` (see below). |
 | **"Remember me"** logins | Any of the above | A remember-me cookie used from a new IP is asked for a code too |
 | **Socialite** (Google, GitHub, … login buttons) | `laravel/socialite` in `composer.json` | Social logins from a new IP are asked for a code too |
 | **Sanctum SPA (cookie) login** | SPA on the same top-level domain, calling `Auth::attempt` through the `web` guard | Supported. The JSON response is `403` with `verification_required: true` and a `verify_url` |

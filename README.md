@@ -3,8 +3,8 @@
 Login protection for an existing Laravel 10, 11 or 12 website. It sends emails through any SMTP provider, and these steps are written for [Brevo](https://www.brevo.com).
 
 1. **Email code for new IP addresses.** If a user signs in with the right email and password from an IP address they have not verified before, the login is paused and a 6-digit code is emailed to them. They are only signed in after typing the correct code. That IP is then trusted for 30 days (configurable). Logins from trusted IPs work as before.
-2. **Login limiter.** If the site already has one (Breeze, Fortify/Jetstream, laravel/ui, Filament, or a `throttle` middleware on the login route), it is kept and nothing is duplicated. If there is none, the package adds one: 5 failed tries per email + IP, then a 15-minute block. A wider per-IP limit stops one IP from trying many emails. Users are told how long to wait.
-3. **Owner alert.** When a login is blocked, `SECURITY_ALERT_EMAIL` gets one email with the attempted email, IP address, date and time, browser/device and number of attempts. It never contains the password. Only one alert is sent per block period, with an hourly cap, so nobody can flood the inbox or use up the email quota.
+2. **Login limiter.** After **5 failed tries for the same email + IP**, three things happen at once: the owner alert is sent, a **warning popup** tells the user "You have made 5 failed login attempts. On attempt 6 you will be blocked by the system for 15 minutes. Please contact the developer.", and the next try (the 6th) is refused for 15 minutes, even with the right password. The 15 minutes count from the 5th failure. This rule works the same whether or not the site already has a limiter: an existing one (Breeze, Fortify/Jetstream, laravel/ui, Filament, or a `throttle` middleware) is kept as it is and is not modified. A wider per-IP limit stops one IP from trying many emails. Users are told how long to wait.
+3. **Owner alert.** On the 5th failed try, `SECURITY_ALERT_EMAIL` gets one email with the attempted email, IP address, date and time, browser/device and number of attempts. It never contains the password. Only one alert is sent per block period, with an hourly cap, so nobody can flood the inbox or use up the email quota.
 
 It does **not** replace your login code. It hooks into Laravel's own auth events (`Attempting`, `Failed`, `Login`, `Lockout`), so it works with Breeze, Jetstream/Fortify, laravel/ui, Filament, Livewire, Inertia and custom controllers that use `Auth::attempt()` or `Auth::login()`.
 
@@ -94,6 +94,7 @@ Ask for everything below in one message, and wait for the answers:
 3. The **sender address** emails should come from, which must be verified in Brevo. See [Verify a sender in Brevo](#verify-a-sender-in-brevo).
 4. Whether the website runs behind **Cloudflare**, a **load balancer**, or a **reverse proxy** (Nginx in front of PHP-FPM on the same server does not count). See [Trusted proxies](#trusted-proxies-get-the-real-visitor-ip).
 5. If Step 2 found a custom limiter the package cannot detect, confirm with the user that it limits failed logins.
+6. Optional: an email address or phone number the warning popup should show as the developer contact (`FREE_EMAIL_AUTH_DEVELOPER_CONTACT`). If they have none, leave it empty.
 
 ### Step 4. Install the package from GitHub
 
@@ -136,7 +137,8 @@ Then set these only if they apply:
 
 | Variable | Set it when |
 |---|---|
-| `FREE_EMAIL_AUTH_LIMITER=existing` | Step 2 found a custom limiter that the auto check cannot see (the doctor in Step 8 will warn about this) |
+| `FREE_EMAIL_AUTH_LIMITER=existing` | Step 2 found a custom limiter that the auto check cannot see (only changes the limiter name in the alert email; the 5-try rule runs either way) |
+| `FREE_EMAIL_AUTH_DEVELOPER_CONTACT=...` | The user wants the warning popup to say how to reach the developer (an email address or phone number). Ask the user for it in Step 3. |
 | `FREE_EMAIL_AUTH_USERNAME_FIELD=username` | The login form field is not `email` |
 | `FREE_EMAIL_AUTH_ERROR_FIELD=form.email` | Breeze Livewire, or any form whose error key differs from the field name |
 | `FREE_EMAIL_AUTH_EMAIL_COLUMN=...` | The users table stores the email in a column not called `email` |
@@ -318,8 +320,9 @@ Use a browser where you are logged out.
 3. **Correct code:** type the right code. You are logged in and land on the dashboard.
 4. **Known IP:** log out and log in again. No code is asked for.
 5. **Resend:** start a new login from another network (for example a phone on mobile data). The **Resend code** button is disabled for 60 seconds, then sends a new code. The old code stops working.
-6. **Limiter:** log out and type a wrong password 5 times for the same email. The 6th try says "Too many login attempts. Please try again in N minutes", even with the right password.
-7. **Owner alert:** the `SECURITY_ALERT_EMAIL` inbox gets **one** "Login blocked" email with the email, IP, time, device and number of attempts, and no password. More failed tries during the block send no more alerts.
+6. **Warning popup:** log out and type a wrong password 5 times for the same email. After the 5th try a popup says "You have made 5 failed login attempts. On attempt 6 you will be blocked by the system for 15 minutes. Please contact the developer." It works on phones, and closes with **OK**, Escape or a tap outside it.
+7. **Limiter:** the 6th try says "Too many login attempts. Please try again in N minutes", even with the right password.
+8. **Owner alert:** right after the 5th try, the `SECURITY_ALERT_EMAIL` inbox gets **one** "Login blocked" email with the email, IP, time, device and number of attempts, and no password. More failed tries during the block send no more alerts. If it arrives late, the queue worker is not running (see Step 9).
 
 To reset during testing, wait 15 minutes, or run `php artisan cache:clear` (this clears the whole app cache) and delete rows from `free_email_auth_trusted_ips`.
 
@@ -349,9 +352,10 @@ Report each item to the user as done or not done:
 - [ ] Trusted proxies are set (or the user confirmed there is no proxy), and `/ip-check` showed the real IP
 - [ ] `php artisan free-email-auth:doctor` printed `No problems found.` and the test email arrived
 - [ ] Limiter mode is right: `existing` if the app had a limiter, `package` otherwise (shown by the doctor)
+- [ ] The doctor's "Cache store for the limiter" line is OK (not `array`)
 - [ ] Queue worker is running, or mail is sent synchronously
 - [ ] Prune command scheduled daily
-- [ ] Manual tests 1 to 7 above pass
+- [ ] Manual tests 1 to 8 above pass
 
 ---
 
@@ -373,7 +377,10 @@ All settings live in `config/free-email-auth.php` and can be set from `.env`:
 | `FREE_EMAIL_AUTH_LOGIN_ROUTE` | `login` | Route name of the login page |
 | `FREE_EMAIL_AUTH_ROUTE_PREFIX` | `login/verify` | URL of the code page |
 | `FREE_EMAIL_AUTH_LIMITER` | `auto` | `auto`, `existing`, `package` or `off` |
-| `FREE_EMAIL_AUTH_MAX_ATTEMPTS` / `_LOCKOUT_MINUTES` | `5` / `15` | Package limiter, per email + IP |
+| `FREE_EMAIL_AUTH_MAX_ATTEMPTS` / `_LOCKOUT_MINUTES` | `5` / `15` | Failed tries per email + IP that send the alert and show the popup, and how long the next try is blocked |
+| `FREE_EMAIL_AUTH_WARNING_POPUP` | `true` | Show the warning popup after the 5th failed try |
+| `FREE_EMAIL_AUTH_DEVELOPER_CONTACT` | none | Added to the popup as "Contact: ..." |
+| `FREE_EMAIL_AUTH_WARNING_INJECT` | `true` | Add the popup to pages automatically. Set `false` and put `@include('free-email-auth::attempt-warning')` before `</body>` in the login layout to place it yourself |
 | `FREE_EMAIL_AUTH_IP_MAX_ATTEMPTS` / `_IP_LOCKOUT_MINUTES` | `20` / `15` | Wider limit per IP |
 | `FREE_EMAIL_AUTH_USERNAME_FIELD` | `email` | Login form field with the email |
 | `FREE_EMAIL_AUTH_ERROR_FIELD` | same as above | Field the "too many attempts" error is shown on |
@@ -385,7 +392,8 @@ All settings live in `config/free-email-auth.php` and can be set from `.env`:
 
 - **Login event.** After a correct password, Laravel fires `Login`. If the user's IP is not trusted, the package quietly undoes the session login (without cycling the remember token, so other devices stay signed in), stores a pending login in the session, and emails a code. The login response is redirected to the code page. "Remember me" cookie logins from a new IP are stopped the same way.
 - **Codes** are stored with `Hash::make`, expire after 10 minutes, are marked used in one atomic update, and are burned after 5 wrong tries. The pending login is tied to the IP it started from.
-- **Limiter.** `Attempting` refuses blocked logins with a validation error that shows the wait. `Failed` counts failures whether or not the email exists, so the message never reveals which emails are registered. A successful login clears the email + IP counter but not the per-IP counter.
+- **Limiter.** `Failed` counts failures whether or not the email exists, so the message never reveals which emails are registered. The 5th failure for an email + IP starts a block that lasts the full 15 minutes from that moment, fires `Lockout` (the owner alert) and flashes the warning popup. `Attempting` then refuses blocked logins with a validation error that shows the wait. A successful login clears the email + IP counter but not the per-IP counter.
+- **Warning popup.** A small self-contained popup (no Tailwind or CSS file needed) is added before `</body>` of the page shown after the 5th failure, and closed to login pages so Livewire and Inertia forms can open it without a reload. Livewire gets a `free-email-auth-warning` browser event; Inertia gets the text in the validation errors as `free_email_auth_warning`. Inline styles and script use Laravel's Vite CSP nonce when one is set.
 - **Alerts** listen to Laravel's `Lockout` event, which Breeze, Fortify and laravel/ui fire too. Duplicates are prevented with cache locks per email and per IP for the length of the block, plus an hourly cap.
 - **Emails** are queued (with the payload encrypted) when a real queue is configured, otherwise sent straight away.
 
@@ -401,9 +409,11 @@ All settings live in `config/free-email-auth.php` and can be set from `.env`:
 | Every user is asked for a code every time, or everyone gets blocked together | The app sees the proxy IP, not the visitor's. Set [trusted proxies](#trusted-proxies-get-the-real-visitor-ip) and check with `/ip-check`. |
 | The code page says the session expired | The code is older than 10 minutes, the visitor's IP changed (common when switching between Wi-Fi and mobile data), or the session driver is `array`. Log in again. |
 | After login nothing happens / user sees the login page again | Check that the `web` middleware group is used on the login route and that sessions work. Run the doctor. Inertia logins are sent to the code page automatically. For JSON/axios logins the response is `403` with `verification_required: true` and `verify_url`: redirect the browser to `verify_url`. |
-| Two "too many attempts" messages or double limiting | Set `FREE_EMAIL_AUTH_LIMITER=existing`. The doctor lists code that looks like an existing limiter. |
+| Two different "too many attempts" messages | The app's own limiter and this package both use 5 tries, so the user sees one or the other on the 6th try. Both are fine. To keep only the app's wording, add its `auth.throttle` translation; this package uses it when present. |
 | "Too many attempts" error not shown under the field | Set `FREE_EMAIL_AUTH_ERROR_FIELD` to the field your form displays errors for (Breeze Livewire: `form.email`). |
-| Owner gets no alert | Is `SECURITY_ALERT_EMAIL` set? Run `php artisan config:clear`. Only one alert is sent per block period, and at most `FREE_EMAIL_AUTH_ALERTS_PER_HOUR` per hour. |
+| Owner gets no alert | Is `SECURITY_ALERT_EMAIL` set? Run `php artisan config:clear`. Only one alert is sent per block period, and at most `FREE_EMAIL_AUTH_ALERTS_PER_HOUR` per hour. If `QUEUE_CONNECTION` is not `sync`, the alert waits in the queue until `php artisan queue:work` runs. |
+| Limiter never blocks, or only sometimes | Run the doctor. 1) The cache store must not be `array` (set `CACHE_STORE=file`, `database` or `redis`; Laravel 10: `CACHE_DRIVER`). 2) The login must go through `Auth::attempt()` (or `Auth::validate()`): a login that checks the password with `Hash::check` and then calls `Auth::login()` never reports a failure, see [COMPATIBILITY.md](COMPATIBILITY.md). 3) If the form field is not `email`, set `FREE_EMAIL_AUTH_USERNAME_FIELD`. 4) Behind Cloudflare or a load balancer, set [trusted proxies](#trusted-proxies-get-the-real-visitor-ip). 5) Run `php artisan config:clear` after changing `.env`. |
+| Warning popup does not appear | The login page must be a full HTML page with `</body>`, served through the `web` middleware group. If it still does not show (for example a page cached by a CDN), set `FREE_EMAIL_AUTH_WARNING_INJECT=false` and add `@include('free-email-auth::attempt-warning')` before `</body>` in the login layout. |
 | Users without an email column | Set `FREE_EMAIL_AUTH_EMAIL_COLUMN`. Users with no email address are let in without a code, and a warning is logged. |
 | Need to turn it off quickly | Set `FREE_EMAIL_AUTH_ENABLED=false` and run `php artisan config:clear`. |
 | Uninstall | `composer remove dongjrperez/free-email-authentication`, remove the `.env` lines, and drop the two `free_email_auth_*` tables. |

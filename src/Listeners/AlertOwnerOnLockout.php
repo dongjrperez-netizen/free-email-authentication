@@ -42,9 +42,12 @@ class AlertOwnerOnLockout
 
         $request = $event->request;
         $ip = (string) $request->ip();
-        $username = $this->limiter->username($request);
+        // The username of the attempt this request is handling (set by our
+        // listener; Livewire forms do not send it as a normal input).
+        $username = (string) ($request->attributes->get(LimitLoginAttempts::USERNAME) ?? $this->limiter->username($request));
 
         [$seconds, $type] = $this->limiter->blockedFor($username, $ip);
+        $blockedByPackage = $seconds > 0;
 
         if ($seconds <= 0) {
             // Blocked by the app's own limiter: read its key when it uses the
@@ -92,7 +95,7 @@ class AlertOwnerOnLockout
             attempts: $attempts,
             blockMinutes: (int) ceil($seconds / 60),
             blockType: $type ?? 'email',
-            limiterName: $this->detector->mode() === 'package' ? 'free-email-authentication' : (string) ($this->detector->resolve()['existing'] ?? 'existing limiter'),
+            limiterName: $blockedByPackage ? 'free-email-authentication' : (string) ($this->detector->resolve()['existing'] ?? 'existing limiter'),
             appName: (string) config('app.name', 'Laravel'),
             appUrl: (string) config('app.url', ''),
         ));

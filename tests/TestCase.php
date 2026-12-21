@@ -41,7 +41,7 @@ abstract class TestCase extends Orchestra
     protected function defineRoutes($router): void
     {
         Route::middleware('web')->group(function () {
-            Route::get('/login', fn () => 'login page')->name('login');
+            Route::get('/login', fn () => '<!DOCTYPE html><html><body><form>login page</form></body></html>')->name('login');
 
             Route::post('/login', function (Request $request) {
                 $credentials = $request->only('email', 'password');
